@@ -5,18 +5,22 @@ import { AlertTriangle, CheckCircle2, Loader2, Mail, Send } from "lucide-react";
 import { mailHref, site, whatsappHref } from "@/config/site";
 import { enquiryEndpoint, postForm } from "@/lib/forms";
 import { WhatsAppIcon } from "@/components/ui/icons";
-import { DatePicker } from "@/components/ui/DatePicker";
+import { DatePicker, formatPretty } from "@/components/ui/DatePicker";
 
 type Values = { name: string; email: string; phone: string; subject: string; travelDate: string; travellers: string; message: string; website: string };
 type Errors = Partial<Record<keyof Values, string>>;
-type Status = "idle" | "sending" | "success" | "not_configured" | "error";
+type Status = "idle" | "sending" | "success" | "not_configured" | "error" | "whatsapp";
+
+/** With no form service connected, Submit opens WhatsApp with the enquiry filled in. */
+const viaWhatsApp = !enquiryEndpoint;
 
 const initial: Values = { name: "", email: "", phone: "", subject: "", travelDate: "", travellers: "", message: "", website: "" };
 
 export function validate(v: Values): Errors {
   const e: Errors = {};
   if (v.name.trim().length < 2) e.name = "Please enter your name.";
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.email.trim())) e.email = "Please enter a valid email address.";
+  // Email is optional when the enquiry goes by WhatsApp, but must be valid if given.
+  if ((!viaWhatsApp || v.email.trim()) && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.email.trim())) e.email = "Please enter a valid email address.";
   if (v.phone.trim() && !/^[+\d][\d\s()-]{6,19}$/.test(v.phone.trim())) e.phone = "Please enter a valid phone number, or leave this blank.";
   if (v.message.trim().length < 10) e.message = "Please tell us a little more (at least 10 characters).";
   return e;
@@ -45,6 +49,12 @@ export function EnquiryForm({
       e.currentTarget.querySelector<HTMLElement>(`[name="${first}"]`)?.focus();
       return;
     }
+    if (viaWhatsApp) {
+      // Opened straight from the click, so browsers do not block it as a pop-up.
+      window.open(whatsappHref(whatsappMessage(v)), "_blank", "noopener");
+      setStatus("whatsapp");
+      return;
+    }
     // Spam trap was filled in: a bot, so drop it quietly.
     if (v.website) {
       setStatus("success");
@@ -55,6 +65,20 @@ export function EnquiryForm({
     const result = await postForm(enquiryEndpoint, { ...fields, _subject: `Website enquiry: ${v.subject || v.name}` });
     setStatus(result === "sent" ? "success" : result === "not_configured" ? "not_configured" : "error");
   };
+
+  if (status === "whatsapp") {
+    return (
+      <div role="status" className={dark ? "glass-dark rounded-3xl p-7 text-center text-white" : "glass rounded-3xl p-7 text-center"}>
+        <span className="mx-auto grid size-14 place-items-center rounded-full bg-[#25d366] text-white"><WhatsAppIcon size={28} /></span>
+        <h2 className={`mt-3 text-2xl ${dark ? "!text-white" : ""}`}>Almost done, {v.name.split(" ")[0]}</h2>
+        <p className={`mt-2 ${dark ? "text-white/80" : "text-ink-soft"}`}>WhatsApp has opened with your enquiry filled in. Press <b>Send</b> in WhatsApp and our team will reply there.</p>
+        <div className="mt-5 flex flex-wrap justify-center gap-2">
+          <a href={whatsappHref(whatsappMessage(v))} target="_blank" rel="noreferrer" className="btn btn-primary"><WhatsAppIcon size={18} />Open WhatsApp again</a>
+          <button type="button" onClick={() => setStatus("idle")} className="btn btn-outline">Edit my details</button>
+        </div>
+      </div>
+    );
+  }
 
   if (status === "success") {
     return (
@@ -75,7 +99,7 @@ export function EnquiryForm({
 
       <div className="mt-5 grid gap-4 sm:grid-cols-2">
         <Field id="name" label="Full name *" error={errors.name} cls={labelCls}><input id="name" name="name" autoComplete="name" className="input" value={v.name} onChange={set("name")} aria-invalid={!!errors.name} aria-describedby={errors.name ? "name-err" : undefined} placeholder="Your name" /></Field>
-        <Field id="email" label="Email *" error={errors.email} cls={labelCls}><input id="email" name="email" type="email" autoComplete="email" className="input" value={v.email} onChange={set("email")} aria-invalid={!!errors.email} aria-describedby={errors.email ? "email-err" : undefined} placeholder="you@example.com" /></Field>
+        <Field id="email" label={viaWhatsApp ? "Email" : "Email *"} error={errors.email} cls={labelCls}><input id="email" name="email" type="email" autoComplete="email" className="input" value={v.email} onChange={set("email")} aria-invalid={!!errors.email} aria-describedby={errors.email ? "email-err" : undefined} placeholder="you@example.com" /></Field>
         <Field id="phone" label="Phone or WhatsApp" error={errors.phone} cls={labelCls}><input id="phone" name="phone" type="tel" autoComplete="tel" className="input" value={v.phone} onChange={set("phone")} aria-invalid={!!errors.phone} aria-describedby={errors.phone ? "phone-err" : undefined} placeholder="+91 ..." /></Field>
         <Field id="subject" label="What is this about?" cls={labelCls}><input id="subject" name="subject" className="input" value={v.subject} onChange={set("subject")} placeholder="Holiday, visa, flights, hotel..." /></Field>
         {showTripFields && (
@@ -108,9 +132,9 @@ export function EnquiryForm({
 
       <div className="mt-5 flex flex-wrap items-center gap-3">
         <button type="submit" disabled={status === "sending"} className="btn btn-primary w-full sm:w-auto">
-          {status === "sending" ? <><Loader2 size={18} className="animate-spin" />Sending...</> : <><Send size={17} />Submit Enquiry</>}
+          {status === "sending" ? <><Loader2 size={18} className="animate-spin" />Sending...</> : viaWhatsApp ? <><WhatsAppIcon size={18} />Send on WhatsApp</> : <><Send size={17} />Submit Enquiry</>}
         </button>
-        <p className={`text-xs ${dark ? "text-white/70" : "text-muted"}`}>This is an enquiry, not a booking. No payment is taken.</p>
+        <p className={`text-xs ${dark ? "text-white/70" : "text-muted"}`}>{viaWhatsApp ? "Opens WhatsApp with your details filled in. " : ""}This is an enquiry, not a booking. No payment is taken.</p>
       </div>
     </form>
   );
@@ -133,4 +157,21 @@ function Field({ id, label, error, children, cls = "" }: { id: string; label: st
       {error && <p id={`${id}-err`} className="text-xs font-medium text-red-dark">{error}</p>}
     </div>
   );
+}
+
+/** The enquiry as a WhatsApp message, one detail per line. */
+function whatsappMessage(v: Values) {
+  const lines = [
+    `Hello ${site.name}, I'd like to enquire.`,
+    "",
+    `Name: ${v.name.trim()}`,
+    v.phone.trim() && `Phone: ${v.phone.trim()}`,
+    v.email.trim() && `Email: ${v.email.trim()}`,
+    v.subject.trim() && `About: ${v.subject.trim()}`,
+    v.travelDate && `Travel date: ${formatPretty(v.travelDate)}`,
+    v.travellers.trim() && `Travellers: ${v.travellers.trim()}`,
+    "",
+    v.message.trim(),
+  ];
+  return lines.filter((l, i) => l !== "" || i === 1 || i === lines.length - 2).join("\n").replace(/\n{3,}/g, "\n\n");
 }
