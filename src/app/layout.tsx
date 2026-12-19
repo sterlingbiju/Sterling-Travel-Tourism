@@ -33,7 +33,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="en" className={`${jakarta.variable} ${dmSans.variable} ${caveat.variable}`} suppressHydrationWarning>
       <head>
-        <script dangerouslySetInnerHTML={{ __html: "document.documentElement.classList.add('js')" }} />
+        {/* Always serve the live site over HTTPS, even if a browser or cache hands out the http:// page. */}
+        <script dangerouslySetInnerHTML={{ __html: "if(location.protocol==='http:'&&!/^(localhost|127\\.|\\[::1\\]|.*\\.local$)/.test(location.hostname)){location.replace('https://'+location.host+location.pathname+location.search+location.hash)}document.documentElement.classList.add('js')" }} />
       </head>
       <body>
         <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[100] focus:rounded-lg focus:bg-white focus:px-4 focus:py-2 focus:text-black">
