@@ -49,7 +49,7 @@ Adding an entry to a content file creates its page, listing card, search result 
 
 Every push to `main` builds and publishes the site through `.github/workflows/deploy.yml`. After changing a repository variable, re-run the workflow from the Actions tab, because values are built into the pages.
 
-Live URL: https://angleframes.github.io/Sterling-Travel/
+Live URL: https://sterlingbiju.github.io/Sterling-Travel-Tourism/ (repository: sterlingbiju/Sterling-Travel-Tourism)
 
 To use your own domain, add it under Settings > Pages and re-run the workflow. The base path updates automatically.
 
